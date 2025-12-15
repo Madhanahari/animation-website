@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Ultra Animated Contact Form</title>
+<style>
+  /* -------------------- Base & Animated Gradient -------------------- */
+  :root{
+    --glass: rgba(255,255,255,0.04);
+    --accent-1: #6ee7b7;
+    --accent-2: #34d399;
+    --muted: rgba(255,255,255,0.7);
+    --danger: #ff6b6b;
+    --card-radius: 16px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%; margin:0; font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial; color:#e8f3ef}
+  body {
+    overflow:hidden;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background: linear-gradient(120deg,#07101a 0%, #071a14 50%, #06122a 100%);
+  }
+  /* animated gradient slight shift */
+  .bg-animate {
+    position:fixed; inset:0; z-index:0; pointer-events:none;
+    background: radial-gradient(600px 300px at 10% 15%, rgba(52,211,153,0.06), transparent 10%),
+                radial-gradient(500px 300px at 85% 85%, rgba(110,231,183,0.06), transparent 10%);
+    animation: bgShift 12s linear infinite;
+    mix-blend-mode: screen;
+  }
+  @keyframes bgShift {
+    0%{transform: translateY(0px) rotate(0deg);}
+    50%{transform: translateY(-12px) rotate(2deg);}
+    100%{transform: translateY(0px) rotate(0deg);}
+  }
+
+  /* -------------------- Floating glows (parallax shapes) -------------------- */
+  .shape {
+    position: absolute; width:260px; height:260px; border-radius: 20%;
+    background: linear-gradient(135deg, rgba(110,231,183,0.12), rgba(52,211,153,0.05));
+    filter: blur(40px); transform: translate3d(0,0,0);
+    z-index:0; pointer-events:none;
+  }
+  .shape.s1{ top:5%; left:4%; width:320px; height:320px; border-radius:40%;}
+  .shape.s2{ bottom:6%; right:6%; width:260px; height:260px; border-radius:30%;}
+  .shape.s3{ top:35%; right:8%; width:200px; height:200px; border-radius:50%;}
+  
+  /* -------------------- Particle canvas (stars/glow dots) -------------------- */
+  #particles {
+    position:fixed; inset:0; z-index:0; pointer-events:none;
+  }
+
+  /* -------------------- Wavy SVG behind card -------------------- */
+  .wavy {
+    position:absolute; inset:0; z-index:0; pointer-events:none; opacity:0.6;
+  }
+
+  /* -------------------- Card & 3D tilt -------------------- */
+  .wrap {
+    position:relative; z-index:5; width:100%; max-width:820px; margin:48px;
+    perspective:1200px;
+  }
+
+  .card {
+    width:100%;
+    border-radius:var(--card-radius);
+    padding:28px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02));
+    border:1px solid rgba(255,255,255,0.06);
+    box-shadow: 0 30px 60px rgba(1,6,10,0.6), inset 0 1px 0 rgba(255,255,255,0.02);
+    transform-style: preserve-3d;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    will-change: transform;
+    position:relative;
+    overflow:visible;
+  }
+
+  /* neon border pulse */
+  .card::before{
+    content:""; position:absolute; inset:0; border-radius:inherit; padding:2px;
+    background: linear-gradient(90deg, rgba(110,231,183,0.05), rgba(52,211,153,0.06));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events:none; z-index:-1;
+    animation: neonPulse 3.6s ease-in-out infinite;
+  }
+  @keyframes neonPulse {
+    0%{filter: drop-shadow(0 0 6px rgba(52,211,153,0.04));}
+    50%{filter: drop-shadow(0 0 18px rgba(110,231,183,0.08));}
+    100%{filter: drop-shadow(0 0 6px rgba(52,211,153,0.04));}
+  }
+
+  h1{margin:0 0 6px 0; font-size:1.25rem}
+  p.lead{color:var(--muted); margin:0 0 16px 0; font-size:0.95rem}
+
+  form{display:grid; gap:12px; position:relative; z-index:6}
+  .row{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+  @media (max-width:640px){ .row{grid-template-columns:1fr} .wrap{margin:18px} }
+
+  /* -------------------- Floating labels -------------------- */
+  .field{
+    position:relative;
+    display:block;
+  }
+  .field input, .field textarea, .field select {
+    width:100%;
+    padding:14px 14px 14px 14px;
+    border-radius:10px;
+    border:1px solid rgba(255,255,255,0.06);
+    background: rgba(255,255,255,0.02);
+    color:inherit;
+    outline:none;
+    font-size:0.95rem;
+    transition: box-shadow .12s ease, border-color .12s ease, transform .08s ease;
+  }
+  .field label{
+    position:absolute; top:12px; left:14px; font-size:0.88rem; color:var(--muted);
+    pointer-events:none; transition: transform .12s ease, font-size .12s ease, top .12s ease, color .12s ease;
+    transform-origin:left top;
+  }
+  /* when focused or has value */
+  .field input:focus + label,
+  .field input:not(:placeholder-shown) + label,
+  .field textarea:focus + label,
+  .field textarea:not(:placeholder-shown) + label,
+  .field select:focus + label,
+  .field select:not([value=""]) + label {
+    transform: translateY(-10px) scale(0.88);
+    top:6px;
+    color:var(--accent-1);
+  }
+
+  textarea{min-height:110px; resize:vertical; padding-top:18px;}
+
+  /* focus effects */
+  .field input:focus, .field textarea:focus, .field select:focus {
+    box-shadow: 0 10px 30px rgba(52,211,153,0.06);
+    border-color: rgba(52,211,153,0.35);
+    transform: translateY(-2px);
+  }
+
+  /* -------------------- Helper text & errors -------------------- */
+  .help{font-size:0.82rem; color:var(--muted)}
+  .error{display:none; font-size:0.82rem; color:var(--danger); margin-top:6px}
+  .error.active{display:block; animation:shake 0.36s}
+
+  @keyframes shake{
+    0%{transform:translateX(0)}25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-4px)}100%{transform:translateX(0)}
+  }
+
+  /* -------------------- Buttons: neon outline & loading -------------------- */
+  .actions {display:flex; gap:12px; align-items:center; margin-top:6px; flex-wrap:wrap}
+  button.btn{
+    background: linear-gradient(90deg,var(--accent-1),var(--accent-2));
+    color:#012018; border:none; padding:12px 16px; border-radius:12px; font-weight:700; cursor:pointer;
+    position:relative; overflow:visible;
+    transition: transform .18s ease, box-shadow .18s ease;
+    box-shadow: 0 10px 30px rgba(3,15,12,0.25);
+  }
+  /* neon outline hover */
+  .btn::after{
+    content:""; position:absolute; inset:-3px; border-radius:14px; pointer-events:none;
+    background: linear-gradient(90deg, rgba(110,231,183,0.11), rgba(52,211,153,0.11));
+    opacity:0; transform:scale(0.98);
+    transition: opacity .25s, transform .25s;
+  }
+  .btn:hover{ transform:translateY(-3px); box-shadow: 0 20px 45px rgba(52,211,153,0.12);}
+  .btn:hover::after{ opacity:1; transform:scale(1); filter:blur(6px); animation: outlineMove 2.2s linear infinite; }
+
+  @keyframes outlineMove{
+    from{filter: hue-rotate(0deg)} to{filter: hue-rotate(360deg)}
+  }
+
+  /* loading state */
+  .btn.loading{ color: transparent; pointer-events:none; }
+  .btn.loading::after{
+    content:""; position:absolute; width:22px;height:22px; border-radius:50%;
+    top:50%; left:50%; transform:translate(-50%,-50%); border:3px solid rgba(0,0,0,0.08);
+    border-top-color:white; animation:spin 0.7s linear infinite;
+  }
+  @keyframes spin{100%{transform:translate(-50%,-50%) rotate(360deg)}}
+
+  /* -------------------- Animated checkmark modal (SVG) -------------------- */
+  .modal {
+    position:fixed; top:50%; left:50%; transform:translate(-50%,-50%) scale(0.8);
+    background:linear-gradient(180deg,#fff,#f3fff6); color:#033022;
+    padding:22px 24px; border-radius:12px; box-shadow:0 30px 60px rgba(0,0,0,0.4);
+    opacity:0; pointer-events:none; z-index:40; display:flex; align-items:center; gap:12px;
+    transition:0.28s cubic-bezier(.2,.9,.2,1);
+  }
+  .modal.show{ opacity:1; pointer-events:auto; transform:translate(-50%,-50%) scale(1); }
+  .modal svg{ width:56px; height:56px }
+
+  /* -------------------- falling confetti/particles separate layer -------------------- */
+  .falling { position:fixed; inset:0; z-index:1; pointer-events:none; }
+
+  /* small foot note */
+  .foot{ font-size:0.78rem; color:var(--muted); margin-top:10px }
+
+  /* page load reveal */
+  .reveal {
+    transform-origin:center center;
+    animation: pageReveal 650ms cubic-bezier(.16,.83,.5,1);
+  }
+  @keyframes pageReveal {
+    from{opacity:0; transform:translateY(12px) scale(0.98)}
+    to{opacity:1; transform:translateY(0) scale(1)}
+  }
+</style>
+</head>
+<body>
+
+  <!-- background animations layers -->
+  <div class="bg-animate" aria-hidden="true"></div>
+  <canvas id="particles"></canvas>
+  <div class="shape s1" aria-hidden="true"></div>
+  <div class="shape s2" aria-hidden="true"></div>
+  <div class="shape s3" aria-hidden="true"></div>
+  <svg class="wavy" viewBox="0 0 1200 200" preserveAspectRatio="none" aria-hidden="true" style="position:fixed; left:0; right:0; top:8%; height:220px;">
+    <path d="M0,100 C250,200 350,0 600,100 C850,200 950,0 1200,100 L1200 0 L0 0 Z" fill="rgba(52,211,153,0.02)"></path>
+  </svg>
+
+  <!-- falling particles canvas layer (separate small shapes) -->
+  <canvas id="falling" class="falling"></canvas>
+
+  <div class="wrap reveal" role="main">
+    <div class="card" id="card" aria-labelledby="formTitle">
+      <h1 id="formTitle">Apply / Contact Us</h1>
+      <p class="lead">Tell us about yourself. We'll reply within a few business days.</p>
+
+      <form id="contactForm" novalidate>
+        <div class="row">
+          <div class="field">
+            <input id="name" name="name" type="text" placeholder=" " autocomplete="name" required />
+            <label for="name">Full Name *</label>
+            <div id="nameError" class="error">Please enter your name.</div>
+          </div>
+
+          <div class="field">
+            <input id="email" name="email" type="email" placeholder=" " autocomplete="email" required />
+            <label for="email">Email *</label>
+            <div id="emailError" class="error">Enter a valid email address.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <input id="phone" name="phone" type="tel" placeholder=" " autocomplete="tel" />
+          <label for="phone">Phone (optional)</label>
+          <div id="phoneError" class="error">Enter a valid phone number.</div>
+        </div>
+
+        <div class="field">
+          <textarea id="message" name="message" placeholder=" " required></textarea>
+          <label for="message">Message *</label>
+          <div id="messageError" class="error">Message must be at least 10 characters.</div>
+        </div>
+
+        <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap">
+          <div class="actions">
+            <button type="submit" id="submitBtn" class="btn">Send Message</button>
+            <button type="button" id="resetBtn" class="btn" style="background:transparent; color:var(--muted); box-shadow:none; border:1px solid rgba(255,255,255,0.04)">Reset</button>
+          </div>
+          <div class="foot">By submitting you agree to our <a href="#" style="color:var(--accent-1); text-decoration:underline">privacy policy</a>.</div>
+        </div>
+      </form>
+
+    </div>
+  </div>
+
+  <!-- success modal with animated SVG check -->
+  <div class="modal" id="successModal" role="status" aria-live="polite">
+    <svg viewBox="0 0 52 52" aria-hidden="true">
+      <circle cx="26" cy="26" r="25" fill="none" stroke="#34d399" stroke-width="2" stroke-opacity="0.08"/>
+      <path id="tick" d="M14 27 L22 34 L38 16" fill="none" stroke="#056a43" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="60" stroke-dashoffset="60"/>
+    </svg>
+    <div>
+      <div style="font-weight:700">Message Sent!</div>
+      <div style="font-size:0.92rem; color:#033022">Thanks — we'll be in touch soon.</div>
+    </div>
+  </div>
+
+<script>
+/* -------------------- Particle system (background dots) -------------------- */
+(function(){
+  const canvas = document.getElementById('particles');
+  const ctx = canvas.getContext('2d');
+  let w = canvas.width = innerWidth;
+  let h = canvas.height = innerHeight;
+  const particles = [];
+  const count = Math.round((w*h)/70000); // density
+
+  function rand(min,max){ return Math.random()*(max-min)+min }
+
+  function initParticles(){
+    particles.length = 0;
+    for(let i=0;i<count;i++){
+      particles.push({
+        x: Math.random()*w,
+        y: Math.random()*h,
+        r: rand(0.6,2.8),
+        vx: rand(-0.15,0.15),
+        vy: rand(-0.05,0.05),
+        alpha: rand(0.08,0.25)
+      });
+    }
+  }
+
+  function draw(){
+    ctx.clearRect(0,0,w,h);
+    for(const p of particles){
+      p.x += p.vx;
+      p.y += p.vy;
+      if(p.x<0) p.x = w;
+      if(p.x>w) p.x = 0;
+      if(p.y<0) p.y = h;
+      if(p.y>h) p.y = 0;
+      ctx.beginPath();
+      ctx.fillStyle = 'rgba(110,231,183,'+p.alpha+')';
+      ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fill();
+    }
+    requestAnimationFrame(draw);
+  }
+
+  function onResize(){
+    w = canvas.width = innerWidth;
+    h = canvas.height = innerHeight;
+    initParticles();
+  }
+
+  window.addEventListener('resize', onResize);
+  initParticles();
+  draw();
+})();
+
+/* -------------------- Falling shapes (confetti-like) -------------------- */
+(function(){
+  const canvas = document.getElementById('falling');
+  const ctx = canvas.getContext('2d');
+  let w = canvas.width = innerWidth;
+  let h = canvas.height = innerHeight;
+  const pieces = [];
+  const colors = ['#6ee7b7','#34d399','#9be7d1','#77d4b4'];
+
+  for(let i=0;i<60;i++){
+    pieces.push({
+      x: Math.random()*w,
+      y: Math.random()*h - h,
+      s: Math.random()*6+6,
+      vx: Math.random()*0.8 - 0.4,
+      vy: Math.random()*1 + 0.6,
+      r: Math.random()*360,
+      color: colors[Math.floor(Math.random()*colors.length)]
+    });
+  }
+
+  function draw(){
+    ctx.clearRect(0,0,w,h);
+    for(const p of pieces){
+      p.x += p.vx;
+      p.y += p.vy;
+      p.r += (p.vx*8);
+      if(p.y > h+30){ p.y = -20; p.x = Math.random()*w }
+      ctx.save();
+      ctx.translate(p.x,p.y);
+      ctx.rotate(p.r*Math.PI/180);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.s/2, -p.s/2, p.s, p.s*0.6);
+      ctx.restore();
+    }
+    requestAnimationFrame(draw);
+  }
+
+  window.addEventListener('resize', () => { w = canvas.width = innerWidth; h = canvas.height = innerHeight; });
+  draw();
+})();
+
+/* -------------------- Parallax shapes & card tilt -------------------- */
+(function(){
+  const shapes = document.querySelectorAll('.shape');
+  const card = document.getElementById('card');
+  const wrap = document.querySelector('.wrap');
+
+  window.addEventListener('mousemove', (e) => {
+    const cx = innerWidth/2, cy = innerHeight/2;
+    const dx = (e.clientX - cx)/cx; // -1..1
+    const dy = (e.clientY - cy)/cy;
+    // parallax shapes
+    shapes.forEach((s, i) => {
+      const depth = (i+1)*6;
+      s.style.transform = `translate3d(${dx*depth}px, ${dy*(-depth/1.2)}px, 0)`;
+    });
+    // 3D tilt on card
+    const tx = dx*6; const ty = dy*6;
+    card.style.transform = `rotateY(${tx}deg) rotateX(${ty}deg) translateZ(12px)`;
+  });
+
+  // subtle reset when mouse leaves window
+  window.addEventListener('mouseleave', () => {
+    shapes.forEach(s => s.style.transform='translate3d(0,0,0)');
+    card.style.transform = 'none';
+  });
+})();
+
+/* -------------------- Form validation, loading, success checkmark animation -------------------- */
+(function(){
+  const form = document.getElementById('contactForm');
+  const nameEl = document.getElementById('name');
+  const emailEl = document.getElementById('email');
+  const phoneEl = document.getElementById('phone');
+  const messageEl = document.getElementById('message');
+  const submitBtn = document.getElementById('submitBtn');
+  const resetBtn = document.getElementById('resetBtn');
+
+  const nameErr = document.getElementById('nameError');
+  const emailErr = document.getElementById('emailError');
+  const phoneErr = document.getElementById('phoneError');
+  const messageErr = document.getElementById('messageError');
+  const modal = document.getElementById('successModal');
+
+  function showError(el){ el.classList.add('active'); }
+  function hideError(el){ el.classList.remove('active'); }
+
+  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  function validate(){
+    let ok = true;
+    if(!nameEl.value.trim()){ showError(nameErr); ok=false } else hideError(nameErr);
+    if(!emailPattern.test(emailEl.value.trim())){ showError(emailErr); ok=false } else hideError(emailErr);
+    if(messageEl.value.trim().length < 10){ showError(messageErr); ok=false } else hideError(messageErr);
+    return ok;
+  }
+
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    if(!validate()){
+      // focus first error
+      const first = document.querySelector('.error.active');
+      if(first){
+        const id = first.id.replace('Error','');
+        document.getElementById(id).focus();
+      }
+      return;
+    }
+
+    // trigger loading spinner on button
+    submitBtn.classList.add('loading');
+
+    // simulate network + show animated check
+    setTimeout(() => {
+      // stop loading
+      submitBtn.classList.remove('loading');
+
+      // show modal and animate check path
+      modal.classList.add('show');
+      const tick = document.getElementById('tick');
+
+      // animate SVG path stroke
+      tick.style.transition = 'stroke-dashoffset 420ms cubic-bezier(.2,.9,.2,1)';
+      tick.style.strokeDashoffset = '0';
+
+      // hide modal after 1.8s and reset tick
+      setTimeout(() => {
+        modal.classList.remove('show');
+        tick.style.transition = '';
+        tick.style.strokeDashoffset = '60';
+      }, 1600);
+
+      // reset form
+      form.reset();
+    }, 900);
+  });
+
+  // reset
+  resetBtn.addEventListener('click', () => {
+    form.reset();
+    document.querySelectorAll('.error').forEach(hideError);
+  });
+
+  // set initial dash offset for tick path
+  (function prepTick(){
+    const tick = document.getElementById('tick');
+    tick.style.strokeDashoffset = '60';
+  })();
+
+  // live input validation removal
+  [nameEl,emailEl,phoneEl,messageEl].forEach(el => {
+    el.addEventListener('input', () => {
+      validate();
+    });
+  });
+})();
+
+/* -------------------- accessible focus for floating label when input has value on load -------------------- */
+(function(){
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.field input, .field textarea').forEach(i=>{
+      // ensure placeholder-shown works: we use placeholder=" " in markup so :placeholder-shown toggles
+      // nothing required here; this handler keeps labels correct if values are prefilled.
+      if(i.value && i.value.trim() !== '') i.dispatchEvent(new Event('input'));
+    });
+  });
+})();
+
+/* -------------------- small performance tweak: reduce animations on mobile (optional) -------------------- */
+(function(){
+  if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+    document.querySelectorAll('*').forEach(el => { el.style.animation='none'; el.style.transition='none'; });
+  }
+})();
+</script>
+</body>
+</html>
+
